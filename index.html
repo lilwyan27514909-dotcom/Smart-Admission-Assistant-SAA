@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مساعد الذكاء الاصطناعي - Gemini</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; margin: 0; padding: 10px; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        .chat-container { width: 100%; max-width: 700px; background: #ffffff; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); display: flex; flex-direction: column; height: 90vh; overflow: hidden; }
+        .chat-header { background: #1a73e8; color: white; padding: 15px 20px; font-size: 18px; font-weight: bold; text-align: center; border-top-left-radius: 12px; border-top-right-radius: 12px; }
+        .chat-box { flex: 1; padding: 20px; overflow-y: auto; background: #f8f9fa; display: flex; flex-direction: column; gap: 15px; }
+        .message { padding: 12px 16px; border-radius: 8px; max-width: 85%; line-height: 1.6; font-size: 15px; word-wrap: break-word; }
+        .user-msg { background-color: #1a73e8; color: white; align-self: flex-start; border-bottom-right-radius: 0; margin-right: auto; }
+        .ai-msg { background-color: #ffffff; color: #333; align-self: flex-end; border-bottom-left-radius: 0; margin-left: auto; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .input-area { display: flex; padding: 15px; background: #ffffff; border-top: 1px solid #e0e0e0; gap: 10px; }
+        .input-area input { flex: 1; padding: 12px 15px; border: 1px solid #cccccc; border-radius: 8px; font-size: 15px; outline: none; transition: border-color 0.2s; }
+        .input-area input:focus { border-color: #1a73e8; }
+        .input-area button { padding: 12px 24px; background: #1a73e8; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: bold; transition: background 0.2s; }
+        .input-area button:hover { background: #155cb4; }
+        
+        /* تنسيق النصوص البرمجية والأكواد الراجعة من الذكاء الاصطناعي */
+        pre { background: #272822; color: #f8f8f2; padding: 12px; border-radius: 6px; overflow-x: auto; direction: ltr; text-align: left; margin: 10px 0; }
+        code { font-family: Consolas, Monaco, monospace; background: rgba(0,0,0,0.06); padding: 2px 5px; border-radius: 4px; color: #db2777; font-size: 14px; }
+        pre code { background: none; padding: 0; color: #f8f8f2; }
+        p { margin: 5px 0; }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="chat-header">مساعد جيمني الذكي</div>
+    <div class="chat-box" id="chatBox">
+        <div class="message ai-msg">مرحباً بك! أنا جاهز للإجابة على أي سؤال يخطر ببالك. كيف يمكنني مساعدتك اليوم؟</div>
+    </div>
+    <div class="input-area">
+        <input type="text" id="userInput" placeholder="اكتب سؤالك هنا..." onkeypress="handleKeyPress(event)" autocomplete="off">
+        <button onclick="sendMessage()">إرسال</button>
+    </div>
+</div>
+
+<script>
+    const chatBox = document.getElementById('chatBox');
+    const userInput = document.getElementById('userInput');
+
+    function handleKeyPress(event) {
+        if (event.key === 'Enter') sendMessage();
+    }
+
+    async function sendMessage() {
+        const text = userInput.value.trim();
+        if (!text) return;
+
+        // عرض رسالة المستخدم فوراً
+        appendMessage(text, 'user-msg', false);
+        userInput.value = '';
+
+        // عرض رسالة الانتظار المؤقتة
+        const loadingId = appendMessage('جاري التفكير...', 'ai-msg', false);
+
+        try {
+            // إرسال السؤال إلى ملف PHP الخلفي
+            const response = await fetch('chat.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'message=' + encodeURIComponent(text)
+            });
+            
+            // قراءة الرد كنص أولاً (حماية مخصصة لسيرفرات InfinityFree ضد حواشي النصوص الزائدة)
+            const rawText = await response.text(); 
+            
+            // تحويل النص المستلم إلى كائن JSON
+            const data = JSON.parse(rawText);
+            
+            // تحويل النص بصيغة Markdown إلى HTML منسق وعرضه داخل صندوق الرسالة
+            const formattedReply = marked.parse(data.reply || "عذراً، لم أتمكن من جلب رد صالح.");
+            document.getElementById(loadingId).innerHTML = formattedReply;
+            
+        } catch (error) {
+            document.getElementById(loadingId).innerText = "حدث خطأ في معالجة البيانات أو الاتصال بالسيرفر المجاني.";
+            console.error("Error details:", error);
+        }
+        
+        // النزول التلقائي لأسفل صندوق المحادثة
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function appendMessage(text, className, isHTML) {
+        const msgDiv = document.createElement('div');
+        const id = 'msg-' + Date.now();
+        msgDiv.id = id;
+        msgDiv.className = `message ${className}`;
+        
+        if (isHTML) {
+            msgDiv.innerHTML = text;
+        } else {
+            msgDiv.innerText = text;
+        }
+        
+        chatBox.appendChild(msgDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        return id;
+    }
+</script>
+</body>
+</html>
